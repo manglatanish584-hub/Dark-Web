@@ -7,7 +7,7 @@ def health_check(request):
     """Basic health-check endpoint for service monitoring."""
     return Response(
         {
-            "status": "ok",
-            "service": "Dark Web Threat Actor Intelligence System",
+            "status": "success",
+            "message": "Dark Web Intelligence API is running",
         }
     )

@@ -1,5 +1,8 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-urlpatterns = [
-    # Add actors endpoints here.
-]
+from .views import ThreatActorViewSet
+
+router = DefaultRouter()
+router.register("", ThreatActorViewSet, basename="threatactor")
+
+urlpatterns = router.urls

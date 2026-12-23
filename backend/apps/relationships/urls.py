@@ -1,5 +1,8 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-urlpatterns = [
-    # Add relationships endpoints here.
-]
+from .views import RelationshipViewSet
+
+router = DefaultRouter()
+router.register("", RelationshipViewSet, basename="relationship")
+
+urlpatterns = router.urls

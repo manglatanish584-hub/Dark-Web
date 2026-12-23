@@ -1,5 +1,6 @@
 import { Users, Database, Radar, AlertTriangle } from 'lucide-react';
 import StatCard from '../components/common/StatCard';
+import ApiStatus from '../components/dashboard/ApiStatus';
 import ThreatTrendChart from '../components/dashboard/ThreatTrendChart';
 import RecentIndicators from '../components/dashboard/RecentIndicators';
 import RelationshipGraph from '../components/graph/RelationshipGraph';
@@ -24,10 +25,7 @@ export default function Dashboard() {
           <h2 className="section-title">Platform Status</h2>
           <p className="mt-1 text-sm text-slate-400">Initial setup overview.</p>
           <div className="mt-5 space-y-4 text-sm">
-            <div className="flex items-center justify-between border-b border-slate-700/40 pb-3">
-              <span className="text-slate-400">Backend API</span>
-              <span className="text-amber-300">Not connected (local setup)</span>
-            </div>
+            <ApiStatus />
             <div className="flex items-center justify-between border-b border-slate-700/40 pb-3">
               <span className="text-slate-400">Data Source</span>
               <span className="text-slate-200">Sample / Public datasets</span>

@@ -1,5 +1,10 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-urlpatterns = [
-    # Add intelligence endpoints here.
-]
+from .views import ActivityViewSet, EvidenceViewSet, IndicatorViewSet
+
+router = DefaultRouter()
+router.register("indicators", IndicatorViewSet, basename="indicator")
+router.register("evidence", EvidenceViewSet, basename="evidence")
+router.register("activities", ActivityViewSet, basename="activity")
+
+urlpatterns = router.urls
