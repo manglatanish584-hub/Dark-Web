@@ -22,6 +22,11 @@ def env_list(name: str, default: str = ""):
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def env_bool(name: str, default: bool = False):
+    """Parse a boolean environment variable."""
+    return os.getenv(name, str(default)).lower() == "true"
+
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-change-me")
 
@@ -147,3 +152,12 @@ CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173",
 )
+
+# Session/CSRF cookie hardening. Secure cookies default on in non-debug
+# (HTTPS) deployments; csrftoken stays readable by the SPA for X-CSRFToken.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", not DEBUG)
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", not DEBUG)

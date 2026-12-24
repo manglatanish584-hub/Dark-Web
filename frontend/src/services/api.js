@@ -29,13 +29,25 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Basic response/error interceptor for consistent handling.
+// Allows AuthContext to verify whether a 401/403 reflects an expired session.
+let authFailureHandler = null;
+export const setAuthFailureHandler = (handler) => {
+  authFailureHandler = handler;
+};
+
+const AUTH_PATHS = ['/auth/'];
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Expected 4xx responses are surfaced in the UI; avoid console noise.
     const status = error?.response?.status;
-    if (!status || status >= 500) {
+    const url = error?.config?.url || '';
+    const isAuthEndpoint = AUTH_PATHS.some((path) => url.includes(path));
+    if (status === 401 || status === 403) {
+      if (!isAuthEndpoint && typeof authFailureHandler === 'function') {
+        Promise.resolve(authFailureHandler()).catch(() => {});
+      }
+    } else if (!status || status >= 500) {
       console.error('API error:', error?.response?.data || error.message);
     }
     return Promise.reject(error);
@@ -67,5 +79,12 @@ export const exportReport = (id) =>
 
 export const deleteReport = (id) =>
   api.delete(`/reports/${id}/`);
+
+// Day 6 session-based authentication (no JWT, no localStorage credentials).
+export const getCsrfCookie = () => api.get('/auth/csrf/');
+export const getCurrentUser = () => api.get('/auth/me/');
+export const loginUser = (username, password) =>
+  api.post('/auth/login/', { username, password });
+export const logoutUser = () => api.post('/auth/logout/');
 
 export default api;

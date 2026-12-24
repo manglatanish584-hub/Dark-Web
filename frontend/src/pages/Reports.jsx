@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import ReportGeneratorForm from '../components/reports/ReportGeneratorForm';
 import ReportPreview from '../components/reports/ReportPreview';
+import { useAuth } from '../context/AuthContext';
 import { deleteReport, getReport, healthCheck, listReports } from '../services/api';
 import { downloadReportJson, printReportToPdf } from '../utils/export';
 
@@ -38,6 +39,7 @@ function errorMessage(error, fallback) {
 }
 
 export default function Reports() {
+  const { isStaff } = useAuth();
   const [items, setItems] = useState([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState(null);
@@ -201,20 +203,22 @@ export default function Reports() {
           >
             <RefreshCw size={14} className={listLoading ? 'animate-spin' : ''} /> Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowForm((open) => !open);
-              setActionError(null);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/20 px-4 py-2 text-sm font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition-colors hover:bg-cyan-500/30"
-          >
-            <FilePlus2 size={16} /> {showForm ? 'Hide Generator' : 'Generate Report'}
-          </button>
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm((open) => !open);
+                setActionError(null);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/20 px-4 py-2 text-sm font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition-colors hover:bg-cyan-500/30"
+            >
+              <FilePlus2 size={16} /> {showForm ? 'Hide Generator' : 'Generate Report'}
+            </button>
+          )}
         </div>
       </div>
 
-      {showForm && (
+      {showForm && isStaff && (
         <div className="no-print">
           <ReportGeneratorForm
             onGenerated={handleGenerated}
@@ -251,7 +255,7 @@ export default function Reports() {
           saved={selected.saved}
           onExport={handleExport}
           onPrint={handlePrint}
-          onDelete={selected.saved ? () => handleDelete(selected.data.id) : undefined}
+          onDelete={isStaff && selected.saved ? () => handleDelete(selected.data.id) : undefined}
           onClose={() => setSelected(null)}
           exporting={exporting}
           deleting={deletingId === selected.data.id}
@@ -295,15 +299,19 @@ export default function Reports() {
             <FileText size={26} className="text-slate-500" />
             <p className="text-sm font-medium text-slate-300">No saved reports yet</p>
             <p className="max-w-md text-xs text-slate-500">
-              Generate a report from existing fictional/simulated records, or sign in with an authorized staff account to create and save reports.
+              {isStaff
+                ? 'Generate a report from existing fictional/simulated records.'
+                : 'Staff accounts can generate and delete reports; you can view and export reports you created.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setShowForm(true)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
-            >
-              <FilePlus2 size={14} /> Generate Report
-            </button>
+            {isStaff && (
+              <button
+                type="button"
+                onClick={() => setShowForm(true)}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
+              >
+                <FilePlus2 size={14} /> Generate Report
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -358,19 +366,21 @@ export default function Reports() {
                         >
                           <Download size={14} />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item.id)}
-                          disabled={deletingId === item.id}
-                          title="Delete report"
-                          className="rounded-md border border-slate-700/70 bg-navy-900/70 p-1.5 text-rose-300 hover:border-rose-400/40 disabled:opacity-50"
-                        >
-                          {deletingId === item.id ? (
-                            <Loader2 size={14} className="animate-spin" />
-                          ) : (
-                            <Trash2 size={14} />
-                          )}
-                        </button>
+                        {isStaff && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item.id)}
+                            disabled={deletingId === item.id}
+                            title="Delete report"
+                            className="rounded-md border border-slate-700/70 bg-navy-900/70 p-1.5 text-rose-300 hover:border-rose-400/40 disabled:opacity-50"
+                          >
+                            {deletingId === item.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

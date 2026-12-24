@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, FileText, Loader2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { listReports } from '../../services/api';
 
 export default function RecentReports() {
+  const location = useLocation();
+  const { loading: authLoading, isAuthenticated } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    if (authLoading) return undefined;
+    if (!isAuthenticated) {
+      setItems([]);
+      setError('Sign in with an authorized account to view saved reports.');
+      setLoading(false);
+      return undefined;
+    }
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     listReports({ page_size: 5 })
       .then((response) => {
         if (!cancelled) setItems(response.data.results || []);
@@ -29,7 +41,7 @@ export default function RecentReports() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authLoading, isAuthenticated]);
 
   return (
     <section className="glass-card p-5">
@@ -52,7 +64,16 @@ export default function RecentReports() {
             <Loader2 size={14} className="animate-spin text-cyan-300" /> Loading recent reports...
           </div>
         ) : error ? (
-          <p className="py-2 text-xs text-slate-400">{error}</p>
+          <div className="flex flex-wrap items-center gap-2 py-2 text-xs text-slate-400">
+            <span>{error}</span>
+            <Link
+              to="/login"
+              state={{ from: location }}
+              className="font-medium text-cyan-300 hover:text-cyan-200"
+            >
+              Sign in
+            </Link>
+          </div>
         ) : !items.length ? (
           <p className="py-2 text-xs text-slate-400">
             No saved reports yet. Generate one from the Reports page.

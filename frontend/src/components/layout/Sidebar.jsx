@@ -8,8 +8,10 @@ import {
   FileText,
   Settings,
   Shield,
+  Lock,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -17,11 +19,12 @@ const navItems = [
   { to: '/intelligence', label: 'Intelligence', icon: Database },
   { to: '/graph', label: 'Relationship Graph', icon: Network },
   { to: '/analysis', label: 'AI Analysis', icon: BrainCircuit },
-  { to: '/reports', label: 'Reports', icon: FileText },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/reports', label: 'Reports', icon: FileText, protected: true },
+  { to: '/settings', label: 'Settings', icon: Settings, protected: true },
 ];
 
 export default function Sidebar({ open, onClose }) {
+  const { isAuthenticated, isStaff } = useAuth();
   return (
     <>
       {/* Mobile overlay */}
@@ -59,24 +62,28 @@ export default function Sidebar({ open, onClose }) {
           </div>
 
           <nav className="flex-1 space-y-1 px-3 py-4">
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-cyan-400/20'
-                      : 'text-slate-300 hover:bg-navy-700 hover:text-slate-100'
-                  }`
-                }
-              >
-                <Icon size={18} />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+            {navItems.map(({ to, label, icon: Icon, protected: restricted }) => {
+              const locked = restricted && (!isAuthenticated || (to === '/settings' && !isStaff));
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  onClick={onClose}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-cyan-400/20'
+                        : 'text-slate-300 hover:bg-navy-700 hover:text-slate-100'
+                    }`
+                  }
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                  {locked && <Lock size={13} className="ml-auto text-slate-500" />}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <div className="border-t border-slate-700/50 px-5 py-4">

@@ -5,7 +5,7 @@ no tokens in localStorage, and no changes to existing API permission classes.
 """
 
 from django.contrib.auth import authenticate, login, logout
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.middleware.csrf import get_token
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -33,8 +33,10 @@ class CsrfTokenView(APIView):
     authentication_classes = []
     permission_classes = []
 
-    @ensure_csrf_cookie
     def get(self, request):
+        # get_token expects a Django HttpRequest; CsrfViewMiddleware then sets
+        # the cookie on the response for the SPA's X-CSRFToken header.
+        get_token(request._request)
         return Response({"detail": "CSRF cookie set."}, status=status.HTTP_200_OK)
 
 
@@ -50,9 +52,12 @@ class SessionUserView(APIView):
 
 
 class SessionLoginView(APIView):
-    """Authenticate credentials and create a Django session cookie."""
+    """Authenticate credentials and create a Django session cookie.
 
-    authentication_classes = []
+    Keeps DRF's default SessionAuthentication so CSRF is enforced when a
+    session already exists, while still allowing anonymous logins.
+    """
+
     permission_classes = []
 
     def post(self, request):
