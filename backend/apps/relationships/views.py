@@ -1,7 +1,25 @@
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.permissions import ReadOnlyOrAdmin
 from apps.viewsets import BaseIntelligenceViewSet, filter_exact_param, filter_int_param
 
+from .graph import GraphQuerySerializer, build_graph
 from .models import Relationship
 from .serializers import RelationshipSerializer
+
+
+class RelationshipGraphView(APIView):
+    """Read-only graph payload of existing associations (no pagination envelope)."""
+
+    permission_classes = [ReadOnlyOrAdmin]
+
+    def get(self, request):
+        serializer = GraphQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        payload = build_graph(serializer.validated_data)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class RelationshipViewSet(BaseIntelligenceViewSet):

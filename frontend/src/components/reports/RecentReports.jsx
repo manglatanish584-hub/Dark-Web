@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, FileText, Loader2 } from 'lucide-react';
+import { listReports } from '../../services/api';
+
+export default function RecentReports() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listReports({ page_size: 5 })
+      .then((response) => {
+        if (!cancelled) setItems(response.data.results || []);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err?.response?.status === 403
+              ? 'Sign in with an authorized account to view saved reports.'
+              : err?.message || 'Unable to load recent reports.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <section className="glass-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <FileText size={18} className="text-cyan-300" />
+          <h2 className="section-title">Recent Reports</h2>
+        </div>
+        <Link
+          to="/reports"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/20"
+        >
+          Open Reports <ArrowRight size={13} />
+        </Link>
+      </div>
+
+      <div className="mt-4">
+        {loading ? (
+          <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+            <Loader2 size={14} className="animate-spin text-cyan-300" /> Loading recent reports...
+          </div>
+        ) : error ? (
+          <p className="py-2 text-xs text-slate-400">{error}</p>
+        ) : !items.length ? (
+          <p className="py-2 text-xs text-slate-400">
+            No saved reports yet. Generate one from the Reports page.
+          </p>
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Link
+                  to="/reports"
+                  className="block rounded-lg border border-slate-700/50 bg-navy-900/50 p-3 transition-colors hover:border-cyan-400/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-cyan-300">#{item.id}</span>
+                    <span className="font-mono text-[10px] text-slate-500">
+                      {String(item.created_at || '').slice(0, 10)}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-medium text-slate-200" title={item.title}>
+                    {item.title}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {item.data_classification} • {item.created_by_username || 'unknown'}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

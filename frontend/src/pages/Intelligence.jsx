@@ -1,4 +1,5 @@
 import Badge from '../components/common/Badge';
+import ActivityTimeline from '../components/intelligence/ActivityTimeline';
 import { intelligenceRecords } from '../utils/constants';
 
 export default function Intelligence() {
@@ -44,6 +45,8 @@ export default function Intelligence() {
           </table>
         </div>
       </div>
+
+      <ActivityTimeline />
     </div>
   );
 }

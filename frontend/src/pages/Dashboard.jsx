@@ -4,6 +4,7 @@ import ApiStatus from '../components/dashboard/ApiStatus';
 import ThreatTrendChart from '../components/dashboard/ThreatTrendChart';
 import RecentIndicators from '../components/dashboard/RecentIndicators';
 import RelationshipGraph from '../components/graph/RelationshipGraph';
+import RecentReports from '../components/reports/RecentReports';
 import { stats, threatTrend, intelligenceRecords } from '../utils/constants';
 
 const icons = [Users, Database, Radar, AlertTriangle];
@@ -44,6 +45,8 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      <RecentReports />
 
       <section className="grid gap-6 xl:grid-cols-2">
         <RecentIndicators items={intelligenceRecords} />

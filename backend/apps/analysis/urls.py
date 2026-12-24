@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .views import SimilarityAnalysisView
+
 urlpatterns = [
-    # Add analysis endpoints here.
+    path("similarities/", SimilarityAnalysisView.as_view(), name="similarities"),
 ]

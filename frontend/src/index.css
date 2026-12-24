@@ -36,3 +36,58 @@
     @apply text-slate-400;
   }
 }
+
+/* Browser Print-to-PDF: render only the active report on a clean light page. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body,
+  #root,
+  main {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print,
+  aside,
+  header,
+  button {
+    display: none !important;
+  }
+
+  .report-print-area,
+  .report-print-area section,
+  .report-print-area li,
+  .report-print-area div {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+    color: #0f172a !important;
+    backdrop-filter: none !important;
+  }
+
+  .report-print-area h2,
+  .report-print-area h3,
+  .report-print-area strong,
+  .report-print-area p,
+  .report-print-area span,
+  .report-print-area time {
+    color: #0f172a !important;
+  }
+
+  .report-print-area .text-slate-400,
+  .report-print-area .text-slate-500,
+  .report-print-area .text-slate-300 {
+    color: #475569 !important;
+  }
+
+  .report-print-area {
+    border: 0 !important;
+  }
+
+  a[href]::after {
+    content: none !important;
+  }
+}
