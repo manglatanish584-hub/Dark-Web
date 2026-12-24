@@ -1,13 +1,36 @@
-import { Users, Database, Radar, AlertTriangle } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Loader2, Users, Database, Radar, AlertTriangle } from 'lucide-react';
 import StatCard from '../components/common/StatCard';
 import ApiStatus from '../components/dashboard/ApiStatus';
-import ThreatTrendChart from '../components/dashboard/ThreatTrendChart';
 import RecentIndicators from '../components/dashboard/RecentIndicators';
-import RelationshipGraph from '../components/graph/RelationshipGraph';
 import RecentReports from '../components/reports/RecentReports';
 import { stats, threatTrend, intelligenceRecords } from '../utils/constants';
 
+const ThreatTrendChart = lazy(() => import('../components/dashboard/ThreatTrendChart'));
+const RelationshipGraph = lazy(() => import('../components/graph/RelationshipGraph'));
+
 const icons = [Users, Database, Radar, AlertTriangle];
+
+function ChartFallback() {
+  return (
+    <div className="glass-card flex h-[368px] items-center justify-center gap-2 text-xs text-slate-400">
+      <Loader2 size={16} className="animate-spin text-cyan-300" />
+      <span>Loading trend chart...</span>
+    </div>
+  );
+}
+
+function GraphFallback({ height }) {
+  return (
+    <div
+      className="glass-card flex items-center justify-center gap-2 text-xs text-slate-400"
+      style={{ minHeight: `${height + 100}px` }}
+    >
+      <Loader2 size={16} className="animate-spin text-cyan-300" />
+      <span>Loading relationship graph...</span>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   return (
@@ -20,7 +43,9 @@ export default function Dashboard() {
 
       <section className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <ThreatTrendChart data={threatTrend} />
+          <Suspense fallback={<ChartFallback />}>
+            <ThreatTrendChart data={threatTrend} />
+          </Suspense>
         </div>
         <div className="glass-card p-5">
           <h2 className="section-title">Platform Status</h2>
@@ -50,7 +75,9 @@ export default function Dashboard() {
 
       <section className="grid gap-6 xl:grid-cols-2">
         <RecentIndicators items={intelligenceRecords} />
-        <RelationshipGraph height={360} />
+        <Suspense fallback={<GraphFallback height={360} />}>
+          <RelationshipGraph height={360} />
+        </Suspense>
       </section>
     </div>
   );

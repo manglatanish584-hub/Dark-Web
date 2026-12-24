@@ -70,12 +70,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await logoutUser();
-    } finally {
-      setUser(null);
-      setSessionExpired(false);
-    }
+    // Always clear local auth state even if the session is already gone.
+    await logoutUser().catch(() => {});
+    setUser(null);
+    setSessionExpired(false);
   }, []);
 
   const value = useMemo(

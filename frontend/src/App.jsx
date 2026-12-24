@@ -1,43 +1,59 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import Layout from './components/layout/Layout';
+import { Loader2 } from 'lucide-react';
 import ProtectedRoute from './components/auth/ProtectedRoute';
-import Dashboard from './pages/Dashboard';
-import ThreatActors from './pages/ThreatActors';
-import Intelligence from './pages/Intelligence';
-import RelationshipGraphPage from './pages/RelationshipGraph';
-import AIAnalysis from './pages/AIAnalysis';
-import Login from './pages/Login';
-import Reports from './pages/Reports';
-import Settings from './pages/Settings';
+
+const Layout = lazy(() => import('./components/layout/Layout'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ThreatActors = lazy(() => import('./pages/ThreatActors'));
+const Intelligence = lazy(() => import('./pages/Intelligence'));
+const RelationshipGraphPage = lazy(() => import('./pages/RelationshipGraph'));
+const AIAnalysis = lazy(() => import('./pages/AIAnalysis'));
+const Login = lazy(() => import('./pages/Login'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Settings = lazy(() => import('./pages/Settings'));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-navy-950 px-4">
+      <div className="glass-card flex items-center gap-3 px-6 py-4 text-slate-400">
+        <Loader2 size={20} className="animate-spin text-cyan-300" />
+        <span className="text-sm">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/actors" element={<ThreatActors />} />
-        <Route path="/intelligence" element={<Intelligence />} />
-        <Route path="/graph" element={<RelationshipGraphPage />} />
-        <Route path="/analysis" element={<AIAnalysis />} />
-        <Route
-          path="/reports"
-          element={
-            <ProtectedRoute>
-              <Reports />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <ProtectedRoute requireStaff>
-              <Settings />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/actors" element={<ThreatActors />} />
+          <Route path="/intelligence" element={<Intelligence />} />
+          <Route path="/graph" element={<RelationshipGraphPage />} />
+          <Route path="/analysis" element={<AIAnalysis />} />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute requireStaff>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
