@@ -1,0 +1,60 @@
+{
+  "title": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Fictional recent-URLs API response for local validation only",
+  "query_status": "ok",
+  "urls": [
+    {
+      "id": "209901",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209901/",
+      "url": "http://malware-fixture.example.invalid/dropper/fixture-only.bin",
+      "url_status": "offline",
+      "host": "malware-fixture.example.invalid",
+      "date_added": "2099-01-01 09:02:05 UTC",
+      "threat": "malware_download",
+      "blacklists": {
+        "surbl": "not listed",
+        "spamhaus_dbl": "not listed",
+        "unexpected_list": "should_be_dropped"
+      },
+      "reporter": "fixture_reporter_do_not_store",
+      "larted": "true",
+      "tags": ["fixture-tag", "test-only"],
+      "payloads": [
+        {
+          "response_sha256": "should_not_be_stored",
+          "urlhaus_download": "https://example.invalid/download/do-not-fetch"
+        }
+      ],
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD]"
+    },
+    {
+      "id": "209902",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209902/",
+      "url": "HTTP://MALWARE-FIXTURE.Example.INVALID:80/dropper/fixture-only.bin#fragment",
+      "url_status": "offline",
+      "host": "malware-fixture.example.invalid",
+      "date_added": "2099-01-01 09:02:06 UTC",
+      "threat": "malware_download",
+      "tags": ["fixture-duplicate"],
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Normalizes to the same URL as entry 209901."
+    },
+    {
+      "id": "209903",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209903/",
+      "url": "https://minimal-fixture.example.invalid:443/",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Minimal record with optional metadata omitted."
+    },
+    {
+      "id": "209904",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209904/",
+      "url": "https://gate-fixture.example.invalid/landing",
+      "url_status": "unknown",
+      "host": "gate-fixture.example.invalid",
+      "date_added": "2099-01-01T09:02:07Z",
+      "threat": "malware_download",
+      "larted": "false",
+      "tags": ["fixture-gate"],
+      "blacklists": {"surbl": "listed"},
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD]"
+    }
+  ]
+}

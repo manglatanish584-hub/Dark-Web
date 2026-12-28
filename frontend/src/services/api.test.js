@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
   const instance = {
     get: vi.fn(),
     post: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
     interceptors: {
       request: { use: vi.fn((handler) => requestHandlers.push(handler)) },
@@ -28,14 +29,36 @@ const mocks = vi.hoisted(() => {
 vi.mock('axios', () => ({ default: { create: mocks.create } }));
 
 import api, {
+  addCaseNote,
+  createCase,
+  deleteCase,
   deleteReport,
+  calculateRiskScore,
   exportReport,
+  getActor,
+  getCase,
+  getCaseActivity,
+  getCaseEvidence,
+  getCaseNotes,
+  getCaseSummary,
   getCsrfCookie,
   getCurrentUser,
+  getIndicator,
+  getRiskScore,
+  getRiskSummary,
+  linkCaseEvidence,
+  listActors,
+  listCaseAssignees,
+  listCases,
+  listEvidence,
+  listIndicators,
   listReports,
+  listRiskScores,
   loginUser,
   logoutUser,
   setAuthFailureHandler,
+  unlinkCaseEvidence,
+  updateCase,
 } from './api';
 
 describe('API utilities', () => {
@@ -82,6 +105,77 @@ describe('API utilities', () => {
     });
     expect(mocks.instance.post).toHaveBeenCalledWith('/auth/logout/');
     expect(mocks.instance.delete).toHaveBeenCalledWith('/reports/7/');
+  });
+
+  it('calls the expected investigation case endpoints', async () => {
+    mocks.instance.get.mockResolvedValue({ data: { results: [] } });
+    mocks.instance.post.mockResolvedValue({ data: { id: 1 } });
+    mocks.instance.patch.mockResolvedValue({ data: { id: 1 } });
+    mocks.instance.delete.mockResolvedValue({ status: 204 });
+
+    await getCaseSummary();
+    await listCaseAssignees();
+    await listCases({ status: 'open', page: 2 });
+    await getCase(1);
+    await createCase({ title: 'Fictional Case' });
+    await updateCase(1, { status: 'in_progress' });
+    await deleteCase(1);
+    await getCaseNotes(1);
+    await addCaseNote(1, { note: 'Fictional note' });
+    await getCaseEvidence(1);
+    await linkCaseEvidence(1, { evidence: 5 });
+    await unlinkCaseEvidence(1, 5);
+    await getCaseActivity(1);
+    await listEvidence({ page_size: 20 });
+
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/summary/');
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/assignees/');
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/', {
+      params: { status: 'open', page: 2 },
+    });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/1/');
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/1/notes/', { params: {} });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/1/evidence/', { params: {} });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/cases/1/activity/', { params: {} });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/intelligence/evidence/', {
+      params: { page_size: 20 },
+    });
+    expect(mocks.instance.post).toHaveBeenCalledWith('/cases/', { title: 'Fictional Case' });
+    expect(mocks.instance.patch).toHaveBeenCalledWith('/cases/1/', { status: 'in_progress' });
+    expect(mocks.instance.delete).toHaveBeenCalledWith('/cases/1/');
+    expect(mocks.instance.post).toHaveBeenCalledWith('/cases/1/notes/', { note: 'Fictional note' });
+    expect(mocks.instance.post).toHaveBeenCalledWith('/cases/1/evidence/', { evidence: 5 });
+    expect(mocks.instance.delete).toHaveBeenCalledWith('/cases/1/evidence/5/');
+  });
+
+  it('calls the expected risk assessment and live record endpoints', async () => {
+    mocks.instance.get.mockResolvedValue({ data: { results: [] } });
+    mocks.instance.post.mockResolvedValue({ data: { id: 11, overall_score: 50 } });
+
+    await getRiskSummary();
+    await listRiskScores({ category: 'high', include_history: true });
+    await getRiskScore(11);
+    await calculateRiskScore({ entity_type: 'actor', entity_id: 3 });
+    await listActors({ page_size: 100 });
+    await getActor(3);
+    await listIndicators({ page_size: 100 });
+    await getIndicator(4);
+
+    expect(mocks.instance.get).toHaveBeenCalledWith('/analysis/risk-scores/summary/');
+    expect(mocks.instance.get).toHaveBeenCalledWith('/analysis/risk-scores/', {
+      params: { category: 'high', include_history: true },
+    });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/analysis/risk-scores/11/');
+    expect(mocks.instance.post).toHaveBeenCalledWith('/analysis/risk-scores/calculate/', {
+      entity_type: 'actor',
+      entity_id: 3,
+    });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/actors/', { params: { page_size: 100 } });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/actors/3/');
+    expect(mocks.instance.get).toHaveBeenCalledWith('/intelligence/indicators/', {
+      params: { page_size: 100 },
+    });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/intelligence/indicators/4/');
   });
 
   it('requests a blob response for JSON report export', async () => {

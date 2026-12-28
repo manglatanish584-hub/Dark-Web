@@ -1,0 +1,50 @@
+{
+  "title": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Fictional malformed-entry validation fixture",
+  "query_status": "ok",
+  "urls": [
+    {
+      "id": "209911",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209911/",
+      "url": "ftp://bad-fixture.example.invalid/file",
+      "url_status": "offline",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Unsupported scheme."
+    },
+    {
+      "id": "209912",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209912/",
+      "url": "http://user:password@bad-fixture.example.invalid/file",
+      "url_status": "offline",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Credentials in URL."
+    },
+    {
+      "id": "209913",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209913/",
+      "url": "https://bad-date-fixture.example.invalid/check",
+      "date_added": "not-a-timestamp",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Invalid timestamp."
+    },
+    "not-an-object",
+    {
+      "id": "209914",
+      "urlhaus_reference": "http://untrusted.example.invalid/url/209914/",
+      "url": "https://bad-reference-fixture.example.invalid/check",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Invalid provenance reference."
+    },
+    {
+      "id": "209915",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209915/",
+      "url": "https://too-long-fixture.example.invalid/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] Exceeds 255 characters."
+    },
+    {
+      "id": "209916",
+      "urlhaus_reference": "https://example.invalid/urlhaus-fixture/209916/",
+      "url": "https://valid-fixture.example.invalid/check",
+      "url_status": "offline",
+      "date_added": "2099-01-01 09:03:00 UTC",
+      "threat": "malware_download",
+      "tags": ["fixture-valid"],
+      "fixture_note": "[TEST FIXTURE - NOT A REAL URLHAUS RECORD] One valid entry among malformed ones."
+    }
+  ]
+}

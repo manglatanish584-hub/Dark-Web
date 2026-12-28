@@ -10,7 +10,7 @@ const pageMeta = {
   },
   '/actors': {
     title: 'Threat Actors',
-    subtitle: 'Track and review known threat actor profiles (sample data).',
+    subtitle: 'Review fictional/simulated threat actor profiles and linked records.',
   },
   '/intelligence': {
     title: 'Intelligence',
@@ -22,11 +22,23 @@ const pageMeta = {
   },
   '/analysis': {
     title: 'AI Analysis',
-    subtitle: 'Planned ML/NLP analysis workspace (future phase).',
+    subtitle: 'Explainable TF-IDF similarity suggestions for analyst review.',
+  },
+  '/risk-assessment': {
+    title: 'Risk Assessment',
+    subtitle: 'Explainable analytical risk estimates for analyst prioritization.',
+  },
+  '/cases': {
+    title: 'Investigations',
+    subtitle: 'Manage fictional/simulated investigation cases and analyst notes.',
   },
   '/reports': {
     title: 'Reports',
     subtitle: 'Generate and review intelligence summaries.',
+  },
+  '/notifications': {
+    title: 'Notifications',
+    subtitle: 'Review real-time alerts and investigation updates.',
   },
   '/settings': {
     title: 'Settings',
@@ -37,7 +49,15 @@ const pageMeta = {
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  const meta = pageMeta[location.pathname] || { title: 'DWTIS', subtitle: '' };
+  const meta =
+    pageMeta[location.pathname] ||
+    (location.pathname.startsWith('/cases/')
+      ? { title: 'Investigation Details', subtitle: 'Case information, evidence, notes, and activity.' }
+      : location.pathname.startsWith('/actors/')
+        ? { title: 'Threat Actor Details', subtitle: 'Record details and explainable risk assessment.' }
+        : location.pathname.startsWith('/intelligence/')
+          ? { title: 'Indicator Details', subtitle: 'Indicator details and explainable risk assessment.' }
+          : { title: 'DWTIS', subtitle: '' });
 
   return (
     <div className="min-h-screen bg-navy-950 text-slate-100 lg:flex">

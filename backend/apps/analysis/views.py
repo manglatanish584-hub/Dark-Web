@@ -29,6 +29,11 @@ from .similarity import (
     suggest_associations,
 )
 
+try:
+    from apps.notifications.services import notify_risk_assessment
+except Exception:  # pragma: no cover
+    notify_risk_assessment = None
+
 
 class SimilarityAnalysisView(APIView):
     """Suggest possible associations via TF-IDF / cosine lexical similarity.
@@ -184,6 +189,8 @@ class RiskScoreCalculateView(APIView):
                 disclaimer=result["disclaimer"],
                 calculated_by=request.user,
             )
+        if notify_risk_assessment:
+            notify_risk_assessment(assessment)
         return Response(
             RiskAssessmentSerializer(assessment).data, status=status.HTTP_201_CREATED
         )

@@ -1,15 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import {
+  BriefcaseBusiness,
   LayoutDashboard,
   Users,
   Database,
   Network,
   BrainCircuit,
+  Gauge,
   FileText,
   Settings,
   Shield,
   Lock,
   X,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -19,8 +22,11 @@ const navItems = [
   { to: '/intelligence', label: 'Intelligence', icon: Database },
   { to: '/graph', label: 'Relationship Graph', icon: Network },
   { to: '/analysis', label: 'AI Analysis', icon: BrainCircuit },
+  { to: '/risk-assessment', label: 'Risk Assessment', icon: Gauge, protected: true },
+  { to: '/cases', label: 'Investigations', icon: BriefcaseBusiness, protected: true },
   { to: '/reports', label: 'Reports', icon: FileText, protected: true },
-  { to: '/settings', label: 'Settings', icon: Settings, protected: true },
+  { to: '/notifications', label: 'Notifications', icon: Bell, protected: true },
+  { to: '/settings', label: 'Settings', icon: Settings, protected: true, staffOnly: true },
 ];
 
 export default function Sidebar({ open, onClose }) {
@@ -62,8 +68,8 @@ export default function Sidebar({ open, onClose }) {
           </div>
 
           <nav className="flex-1 space-y-1 px-3 py-4">
-            {navItems.map(({ to, label, icon: Icon, protected: restricted }) => {
-              const locked = restricted && (!isAuthenticated || (to === '/settings' && !isStaff));
+            {navItems.map(({ to, label, icon: Icon, protected: restricted, staffOnly }) => {
+              const locked = restricted && (!isAuthenticated || (staffOnly && !isStaff));
               return (
                 <NavLink
                   key={to}

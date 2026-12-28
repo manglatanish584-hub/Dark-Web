@@ -1,13 +1,28 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, LogIn, LogOut, Menu, Bell, Search, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import {
+  deleteNotification,
+  getUnreadNotificationCount,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../../services/api';
+import NotificationDropdown from '../notifications/NotificationDropdown';
 
 export default function Topbar({ title, subtitle, onMenuClick }) {
   const { user, isAuthenticated, isStaff, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [notifError, setNotifError] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const notifRef = useRef(null);
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -17,6 +32,90 @@ export default function Topbar({ title, subtitle, onMenuClick }) {
     } finally {
       setSigningOut(false);
     }
+  };
+
+  const loadNotifications = useCallback(async ({ silent = false } = {}) => {
+    if (!isAuthenticated) {
+      setUnreadCount(0);
+      setNotifications([]);
+      return;
+    }
+    if (!silent) setNotifLoading(true);
+    setNotifError(null);
+    try {
+      const [countRes, listRes] = await Promise.all([
+        getUnreadNotificationCount(),
+        listNotifications({ page_size: 6 }),
+      ]);
+      setUnreadCount(countRes.data?.unread_count ?? 0);
+      const data = listRes.data;
+      setNotifications(Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : []);
+    } catch (err) {
+      if (!silent) setNotifError(err?.response?.data?.detail || 'Unable to load notifications.');
+    } finally {
+      if (!silent) setNotifLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  // Lightweight real-time update: poll while authenticated and tab visible.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const tick = () => {
+      if (document.visibilityState === 'visible') loadNotifications({ silent: true });
+    };
+    const id = window.setInterval(tick, 30000);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [isAuthenticated, loadNotifications]);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+    const onDown = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [notifOpen]);
+
+  const handleRead = async (n) => {
+    try {
+      const res = await markNotificationRead(n.id);
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? res.data : x)));
+      setUnreadCount((c) => Math.max(0, c - (n.is_read ? 0 : 1)));
+    } catch { /* noop */ }
+  };
+  const handleReadAll = async () => {
+    try {
+      await markAllNotificationsRead();
+      setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+      setUnreadCount(0);
+    } catch { /* noop */ }
+  };
+  const handleDelete = async (n) => {
+    try {
+      await deleteNotification(n.id);
+      setNotifications((prev) => prev.filter((x) => x.id !== n.id));
+      if (!n.is_read) setUnreadCount((c) => Math.max(0, c - 1));
+    } catch { /* noop */ }
+  };
+  const handleNavigate = (link, n) => {
+    if (n && !n.is_read) handleRead(n);
+    if (link) navigate(link);
+  };
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    navigate(query ? `/intelligence?search=${encodeURIComponent(query)}` : '/intelligence');
   };
 
   const initials = (user?.username || 'G').slice(0, 1).toUpperCase();
@@ -39,17 +138,57 @@ export default function Topbar({ title, subtitle, onMenuClick }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <div className="hidden items-center gap-2 rounded-lg border border-slate-700/60 bg-navy-800/70 px-3 py-2 text-sm text-slate-400 md:flex">
-            <Search size={16} />
-            <span>Search indicators...</span>
-          </div>
-          <button
-            className="relative rounded-lg border border-slate-700/60 bg-navy-800/70 p-2 text-slate-300 hover:text-cyan-300"
-            aria-label="Notifications"
+          <form
+            onSubmit={handleSearch}
+            role="search"
+            className="hidden items-center gap-2 rounded-lg border border-slate-700/60 bg-navy-800/70 px-3 py-1.5 text-sm text-slate-400 md:flex"
           >
-            <Bell size={18} />
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-cyan-400" />
-          </button>
+            <Search size={16} className="shrink-0" />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search indicators..."
+              aria-label="Search indicators"
+              className="w-40 bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none lg:w-48"
+            />
+          </form>
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isAuthenticated) {
+                  navigate('/login', { state: { from: location } });
+                  return;
+                }
+                const next = !notifOpen;
+                setNotifOpen(next);
+                if (next) loadNotifications();
+              }}
+              className="relative rounded-lg border border-slate-700/60 bg-navy-800/70 p-2 text-slate-300 hover:text-cyan-300"
+              aria-label="Notifications"
+              aria-haspopup="menu"
+              aria-expanded={notifOpen}
+            >
+              <Bell size={18} />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+            <NotificationDropdown
+              open={notifOpen && isAuthenticated}
+              loading={notifLoading}
+              error={notifError}
+              notifications={notifications}
+              onRead={handleRead}
+              onReadAll={handleReadAll}
+              onDelete={handleDelete}
+              onNavigate={handleNavigate}
+              onClose={() => setNotifOpen(false)}
+            />
+          </div>
 
           {isAuthenticated ? (
             <div className="flex items-center gap-2 rounded-lg border border-slate-700/60 bg-navy-800/70 px-2.5 py-1.5">

@@ -9,15 +9,19 @@ import {
   Legend,
 } from 'recharts';
 
-export default function ThreatTrendChart({ data }) {
+export default function ThreatTrendChart({ data, live = true }) {
   return (
     <div className="glass-card p-5">
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h2 className="section-title">Indicator & Alert Trend</h2>
-          <p className="mt-1 text-sm text-slate-400">Sample activity over the last 6 months.</p>
+          <h2 className="section-title">Indicator &amp; Activity Trend</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Monthly counts derived from recorded timeline events.
+          </p>
         </div>
-        <span className="rounded-md bg-navy-700 px-2.5 py-1 text-xs text-slate-300">Sample</span>
+        <span className="rounded-md bg-navy-700 px-2.5 py-1 text-xs text-slate-300">
+          {live ? 'Live records' : 'Sample'}
+        </span>
       </div>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
@@ -44,8 +48,8 @@ export default function ThreatTrendChart({ data }) {
               }}
             />
             <Legend />
-            <Area type="monotone" dataKey="indicators" stroke="#22d3ee" fill="url(#colorIndicators)" strokeWidth={2} />
-            <Area type="monotone" dataKey="alerts" stroke="#3b82f6" fill="url(#colorAlerts)" strokeWidth={2} />
+            <Area type="monotone" dataKey="indicators" name="Indicator sightings" stroke="#22d3ee" fill="url(#colorIndicators)" strokeWidth={2} />
+            <Area type="monotone" dataKey="alerts" name="Other timeline events" stroke="#3b82f6" fill="url(#colorAlerts)" strokeWidth={2} />
           </AreaChart>
         </ResponsiveContainer>
       </div>

@@ -1,0 +1,43 @@
+{
+  "title": "TEST FIXTURE ONLY - FICTIONAL CISA KEV SCHEMA EXAMPLE - NOT REAL CISA DATA",
+  "catalogVersion": "2099-01-01-TEST-FIXTURE-NOT-REAL",
+  "dateReleased": "2099-01-01",
+  "count": 3,
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-2099-9001",
+      "vendorProject": "Example Corp (Test Fixture)",
+      "product": "FixtureWidget 2099",
+      "vulnerabilityName": "Example Corp FixtureWidget 2099 Test Vulnerability",
+      "dateAdded": "2099-01-01",
+      "shortDescription": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Fictional buffer handling issue in a test-only product.",
+      "requiredAction": "[TEST FIXTURE] Apply the fictional 2099.01 security update or discontinue use.",
+      "dueDate": "2099-01-15",
+      "knownRansomwareCampaignUse": "Known",
+      "forensicTriage": "[TEST FIXTURE] Review fictional application logs only.",
+      "notes": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Created for local connector validation; never represents a real CISA entry.",
+      "cwes": [79, 89]
+    },
+    {
+      "cveID": "CVE-2099-9002",
+      "vendorProject": "Sample Systems (Test Fixture)",
+      "product": "Sample Gateway",
+      "vulnerabilityName": "Sample Gateway Test Authentication Bypass",
+      "dateAdded": "2098-12-20",
+      "shortDescription": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Fictional authentication bypass for local ingestion testing.",
+      "requiredAction": "[TEST FIXTURE] Apply fictional configuration guidance.",
+      "dueDate": "2099-01-10",
+      "knownRansomwareCampaignUse": "Not Known",
+      "notes": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Keyless fixture with numeric ransomware-use mapping.",
+      "cwes": [287]
+    },
+    {
+      "cveID": "cve-2099-9003",
+      "vendorProject": "Placeholder Org (Test Fixture)",
+      "vulnerabilityName": "Placeholder Org Minimal Test Entry",
+      "dateAdded": "2098-11-05",
+      "knownRansomwareCampaignUse": "Unknown",
+      "notes": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Minimal test entry with only a subset of KEV fields."
+    }
+  ]
+}

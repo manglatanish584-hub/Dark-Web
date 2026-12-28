@@ -56,6 +56,8 @@ INSTALLED_APPS = [
     "apps.analysis",
     "apps.reports",
     "apps.cases",
+    "apps.notifications",
+    "apps.feeds",
 ]
 
 MIDDLEWARE = [
@@ -158,3 +160,14 @@ SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", not DEBUG)
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", not DEBUG)
+
+
+# Manually triggered public feed fetching (CISA KEV live mode only).
+# Setting FEED_LIVE_ENABLED=False is a server-side kill switch; live requests
+# still require FeedStaffOnly, an enabled source, and explicit mode="live".
+FEED_LIVE_ENABLED = env_bool("FEED_LIVE_ENABLED", True)
+FEED_HTTP_TIMEOUT = int(os.getenv("FEED_HTTP_TIMEOUT", "15"))
+FEED_HTTP_MAX_BYTES = int(os.getenv("FEED_HTTP_MAX_BYTES", str(10 * 1024 * 1024)))
+FEED_HTTP_MAX_RETRIES = int(os.getenv("FEED_HTTP_MAX_RETRIES", "2"))
+FEED_HTTP_BACKOFF_SECONDS = float(os.getenv("FEED_HTTP_BACKOFF_SECONDS", "1.0"))
+FEED_MAX_RECORDS_PER_RUN = int(os.getenv("FEED_MAX_RECORDS_PER_RUN", "500"))

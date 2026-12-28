@@ -13,6 +13,11 @@ from .models import Activity, Evidence, Indicator
 from .serializers import ActivitySerializer, EvidenceSerializer, IndicatorSerializer
 from .timeline import TimelineQuerySerializer, build_timeline
 
+try:
+    from apps.notifications.services import notify_evidence_created, notify_indicator_created
+except Exception:  # pragma: no cover - notifications app may be unavailable during migrations
+    notify_evidence_created = notify_indicator_created = None
+
 
 class ActivityTimelineView(APIView):
     """Read-only chronological timeline (no pagination envelope)."""
@@ -42,6 +47,11 @@ class IndicatorViewSet(BaseIntelligenceViewSet):
         queryset = filter_exact_param(queryset, params, "confidence_level")
         return queryset
 
+    def perform_create(self, serializer):
+        indicator = serializer.save()
+        if notify_indicator_created:
+            notify_indicator_created(indicator)
+
 
 class EvidenceViewSet(BaseIntelligenceViewSet):
     """CRUD API for public or simulated evidence references."""
@@ -57,6 +67,11 @@ class EvidenceViewSet(BaseIntelligenceViewSet):
         return filter_exact_param(
             queryset, self.request.query_params, "data_classification"
         )
+
+    def perform_create(self, serializer):
+        evidence = serializer.save()
+        if notify_evidence_created:
+            notify_evidence_created(evidence)
 
 
 class ActivityViewSet(BaseIntelligenceViewSet):

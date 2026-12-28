@@ -27,6 +27,15 @@ from .serializers import (
     CaseSerializer,
 )
 
+try:
+    from apps.notifications.services import (
+        notify_case_assigned,
+        notify_case_important_update,
+        notify_case_status_changed,
+    )
+except Exception:  # pragma: no cover
+    notify_case_assigned = notify_case_important_update = notify_case_status_changed = None
+
 
 def _case_queryset(user):
     return authorized_cases(user).annotate(
@@ -91,6 +100,8 @@ class CaseViewSet(viewsets.ModelViewSet):
             CaseActivityAction.CREATED,
             f"Created case {case.case_id}.",
         )
+        if case.assigned_to_id and notify_case_assigned:
+            notify_case_assigned(case, actor=user)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -112,6 +123,8 @@ class CaseViewSet(viewsets.ModelViewSet):
                 CaseActivityAction.STATUS_CHANGED,
                 f"Status changed from {previous['status']} to {case.status}.",
             )
+            if notify_case_status_changed:
+                notify_case_status_changed(case, previous_status=previous["status"], actor=user)
         if case.priority != previous["priority"]:
             log_case_activity(
                 case,
@@ -119,6 +132,12 @@ class CaseViewSet(viewsets.ModelViewSet):
                 CaseActivityAction.PRIORITY_CHANGED,
                 f"Priority changed from {previous['priority']} to {case.priority}.",
             )
+            if notify_case_important_update:
+                notify_case_important_update(
+                    case,
+                    summary=f"Priority changed from {previous['priority']} to {case.priority}",
+                    actor=user,
+                )
         if case.assigned_to_id != previous["assigned_to_id"]:
             log_case_activity(
                 case,
@@ -126,6 +145,8 @@ class CaseViewSet(viewsets.ModelViewSet):
                 CaseActivityAction.ASSIGNED,
                 f"Assigned to {case.assigned_to.username if case.assigned_to else 'unassigned'}.",
             )
+            if case.assigned_to_id and notify_case_assigned:
+                notify_case_assigned(case, actor=user)
         if any(
             getattr(case, key) != previous[key]
             for key in ("title", "description", "due_date")
@@ -208,6 +229,12 @@ class CaseNotesView(CaseScopedMixin, generics.ListCreateAPIView):
             CaseActivityAction.NOTE_ADDED,
             f"Added note: {note.note[:120]}",
         )
+        if notify_case_important_update:
+            notify_case_important_update(
+                case,
+                summary="A new analyst note was added",
+                actor=self.request.user,
+            )
 
 
 class CaseEvidenceListView(CaseScopedMixin, generics.ListCreateAPIView):
@@ -234,6 +261,12 @@ class CaseEvidenceListView(CaseScopedMixin, generics.ListCreateAPIView):
             CaseActivityAction.EVIDENCE_ADDED,
             f"Linked existing evidence: {link.evidence.title}",
         )
+        if notify_case_important_update:
+            notify_case_important_update(
+                case,
+                summary=f"Evidence linked: {link.evidence.title}",
+                actor=self.request.user,
+            )
 
 
 class CaseEvidenceRemoveView(CaseScopedMixin, APIView):

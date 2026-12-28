@@ -1,0 +1,39 @@
+{
+  "title": "TEST FIXTURE ONLY - FICTIONAL MALFORMED RECORDS - NOT REAL CISA DATA",
+  "catalogVersion": "2099-01-01-TEST-FIXTURE-INVALID-RECORDS",
+  "dateReleased": "2099-01-01",
+  "count": 6,
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-2099-9101",
+      "vendorProject": "Example Corp (Test Fixture)",
+      "product": "FixtureWidget 2099",
+      "dateAdded": "2099-01-01",
+      "knownRansomwareCampaignUse": "Unknown",
+      "shortDescription": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Valid entry alongside malformed fixtures."
+    },
+    {
+      "cveID": "NOT-A-CVE",
+      "vendorProject": "Example Corp (Test Fixture)"
+    },
+    {
+      "vendorProject": "Example Corp (Test Fixture)"
+    },
+    {
+      "cveID": "CVE-2099-9102",
+      "dateAdded": "01/02/2099",
+      "knownRansomwareCampaignUse": "Unknown"
+    },
+    {
+      "cveID": "CVE-2099-9103",
+      "dateAdded": "2099-01-01",
+      "knownRansomwareCampaignUse": "Possibly"
+    },
+    {
+      "cveID": "CVE-2099-9104",
+      "dateAdded": "2099-01-01",
+      "knownRansomwareCampaignUse": "Unknown",
+      "notes": "[TEST FIXTURE - NOT A REAL CISA KEV RECORD] Second valid entry."
+    }
+  ]
+}
