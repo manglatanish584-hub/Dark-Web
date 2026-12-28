@@ -74,3 +74,18 @@ No fixture cleanup, database reset, preview call, or synchronization was execute
 > **No live URLhaus API request has been made. No live synchronization occurred.**
 
 **STOP.** Await configuration of `URLHAUS_AUTH_KEY` and explicit approval before re-attempting the live preview; separate explicit approval is still required before any live URLhaus synchronization / database ingestion.
+
+---
+
+## 8. Step 5A Addendum: Credential Configuration Status (2026-12-28)
+
+This addendum supersedes the "`backend/.env` file does not exist" status in Section 1 after Step 5A; the Step 5 findings above remain as recorded at 07:41 UTC.
+
+- **How configuration works:** `config/settings.py` calls `load_dotenv(BASE_DIR / ".env")` at settings import (without overriding existing process environment variables). `URLhausConnector` and `services.auth_key_configured()` read `os.environ["URLHAUS_AUTH_KEY"]` at runtime only. `fetch()` checks non-empty after `.strip()`, then validates `AUTH_KEY_PATTERN` (`^[!-~]{8,256}$`, printable non-whitespace ASCII, 8–256 characters) before any HTTP request.
+- **`backend/.env`:** created (did not previously exist) using `.env.example` comment conventions, prepared for local key entry with `URLHAUS_AUTH_KEY=` left empty. The placeholder `YOUR_PRIVATE_KEY_HERE` is documented only in a comment, never assigned as a credential. `SECRET_KEY` and `DB_*` example values were intentionally not copied so local SQLite, signing key, and settings defaults remain unchanged.
+- **`URLHAUS_AUTH_KEY` configured:** No (not present in process, Windows user, or Windows machine environment; `backend/.env` value is empty).
+- **Format validation passed:** No (no credential entered yet, so validation stops at the missing-key check; `AUTH_KEY_PATTERN` format passes only once a non-empty valid key is entered).
+- **Git safety:** `backend/.env` is ignored by existing root `.gitignore` rule `.env` (line 6; verified via `git check-ignore -v backend/.env`) and does not appear in `git status --short`. `.gitignore` required no changes. No staging, commit, push, or branch change was performed.
+- **Verification (`backend\.venv\Scripts\python.exe`):** Django settings loaded successfully (`DJANGO_SETTINGS_LOADED=True`); `manage.py check` returned `System check identified no issues (0 silenced).`
+- **Strict boundaries kept:** No URLhaus HTTP/API request made; preview and sync endpoints not called; no DB records created or updated; `urlhaus` `FeedSource.enabled` remains `False`; DB counts unchanged (500 CISA vulnerabilities, 500 CISA refs, 0 URLhaus refs, 4 `FeedSyncRun`, and demo counts unchanged); CISA integration and demo data untouched.
+- **Manual action required:** The user must locally edit `backend/.env` and set `URLHAUS_AUTH_KEY=<real key>` (replacing the empty value after `=`) with their own abuse.ch Auth-Key, without pasting the value into chat, source files, logs, or documentation. Both a separately approved live preview and a separate live synchronization approval remain pending.
