@@ -149,4 +149,30 @@ export const markNotificationRead = (id) => api.post(`/notifications/${id}/read/
 export const markAllNotificationsRead = () => api.post('/notifications/read-all/');
 export const deleteNotification = (id) => api.delete(`/notifications/${id}/`);
 
+// Staff-only feed management: read source definitions and run local fixture previews.
+// Hard-allowlisted to fixture mode + fixture/max_records only; clients can never
+// pass URLs, headers, auth keys, or mode='live' through this helper.
+export const listFeedSources = (params = {}) =>
+  api.get('/feeds/sources/', { params });
+
+export const previewFeedFixture = (slug, payload = {}) => {
+  const body = { mode: 'fixture' };
+  if (payload && typeof payload === 'object') {
+    if (typeof payload.fixture === 'string' && payload.fixture) {
+      body.fixture = payload.fixture;
+    }
+    if (
+      payload.max_records !== undefined &&
+      payload.max_records !== null &&
+      payload.max_records !== ''
+    ) {
+      body.max_records = payload.max_records;
+    }
+  }
+  return api.post(
+    `/feeds/sources/${encodeURIComponent(slug)}/preview/`,
+    body
+  );
+};
+
 export default api;

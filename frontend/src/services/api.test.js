@@ -51,11 +51,13 @@ import api, {
   listCaseAssignees,
   listCases,
   listEvidence,
+  listFeedSources,
   listIndicators,
   listReports,
   listRiskScores,
   loginUser,
   logoutUser,
+  previewFeedFixture,
   setAuthFailureHandler,
   unlinkCaseEvidence,
   updateCase,
@@ -234,5 +236,40 @@ describe('API utilities', () => {
     const forbiddenAuth = { response: { status: 403 }, config: { url: '/auth/logout/' } };
     await expect(responseInterceptor(forbiddenAuth)).rejects.toBe(forbiddenAuth);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('calls staff feed sources and hard-allowlists fixture-only preview payloads', async () => {
+    mocks.instance.get.mockResolvedValue({ data: { results: [] } });
+    mocks.instance.post.mockResolvedValue({ data: { valid: true } });
+
+    await listFeedSources({ page_size: 100 });
+    expect(mocks.instance.get).toHaveBeenCalledWith('/feeds/sources/', {
+      params: { page_size: 100 },
+    });
+
+    await previewFeedFixture('threatfox', {
+      mode: 'live',
+      fixture: 'threatfox_test_fixture',
+      max_records: 5,
+      url: 'https://evil.invalid',
+      headers: { 'Auth-Key': 'secret' },
+      auth_key: 'secret',
+    });
+    expect(mocks.instance.post).toHaveBeenCalledWith(
+      '/feeds/sources/threatfox/preview/',
+      { mode: 'fixture', fixture: 'threatfox_test_fixture', max_records: 5 }
+    );
+
+    await previewFeedFixture('threatfox', {});
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/threatfox/preview/',
+      { mode: 'fixture' }
+    );
+
+    await previewFeedFixture('threatfox/../../admin', { fixture: 'threatfox_expired_fixture' });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/threatfox%2F..%2F..%2Fadmin/preview/',
+      { mode: 'fixture', fixture: 'threatfox_expired_fixture' }
+    );
   });
 });

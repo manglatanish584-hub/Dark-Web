@@ -18,6 +18,7 @@ const Cases = lazy(() => import('./pages/Cases'));
 const CaseDetails = lazy(() => import('./pages/CaseDetails'));
 const NotificationPage = lazy(() => import('./pages/NotificationPage'));
 const Settings = lazy(() => import('./pages/Settings'));
+const FeedManagement = lazy(() => import('./pages/FeedManagement'));
 
 function RouteFallback() {
   return (
@@ -94,6 +95,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <NotificationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/feeds"
+            element={
+              <ProtectedRoute requireStaff>
+                <FeedManagement />
               </ProtectedRoute>
             }
           />

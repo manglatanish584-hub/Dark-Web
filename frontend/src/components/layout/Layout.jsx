@@ -40,6 +40,10 @@ const pageMeta = {
     title: 'Notifications',
     subtitle: 'Review real-time alerts and investigation updates.',
   },
+  '/feeds': {
+    title: 'Feed Management',
+    subtitle: 'Staff-only fixture preview and validation (no live fetch, no database writes).',
+  },
   '/settings': {
     title: 'Settings',
     subtitle: 'Configure environment and platform preferences.',

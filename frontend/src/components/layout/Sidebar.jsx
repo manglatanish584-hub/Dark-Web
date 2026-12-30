@@ -13,6 +13,7 @@ import {
   Lock,
   X,
   Bell,
+  Rss,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -26,6 +27,7 @@ const navItems = [
   { to: '/cases', label: 'Investigations', icon: BriefcaseBusiness, protected: true },
   { to: '/reports', label: 'Reports', icon: FileText, protected: true },
   { to: '/notifications', label: 'Notifications', icon: Bell, protected: true },
+  { to: '/feeds', label: 'Feed Management', icon: Rss, protected: true, staffOnly: true },
   { to: '/settings', label: 'Settings', icon: Settings, protected: true, staffOnly: true },
 ];
 
