@@ -46,6 +46,7 @@ import api, {
   getIndicator,
   getRiskScore,
   getRiskSummary,
+  ingestFeedFixture,
   linkCaseEvidence,
   listActors,
   listCaseAssignees,
@@ -62,6 +63,14 @@ import api, {
   unlinkCaseEvidence,
   updateCase,
 } from './api';
+
+const OTX_FIXTURE_IDS_FOR_TEST = [
+  'otx_test_fixture',
+  'otx_invalid_records_fixture',
+  'otx_duplicate_records_fixture',
+  'otx_malformed_fixture',
+  'otx_pagination_fixture',
+];
 
 describe('API utilities', () => {
   beforeEach(() => {
@@ -272,4 +281,101 @@ describe('API utilities', () => {
       { mode: 'fixture', fixture: 'threatfox_expired_fixture' }
     );
   });
+
+  it('hard-allowlists ThreatFox fixture ingestion payloads and encodes slug path segment', async () => {
+    mocks.instance.post.mockResolvedValue({ data: { valid: true, created: 5 } });
+
+    await ingestFeedFixture('threatfox', {
+      mode: 'live',
+      fixture: 'threatfox_test_fixture',
+      max_records: 3,
+      url: 'https://threatfox-api.abuse.ch/api/v1/',
+      headers: { 'Auth-Key': 'secret' },
+      auth_key: 'secret',
+      api_key: 'secret',
+      enabled: true,
+      source: 'cisa-kev',
+      slug: 'urlhaus',
+      provenance_url: 'https://evil.invalid/',
+    });
+    expect(mocks.instance.post).toHaveBeenCalledWith(
+      '/feeds/sources/threatfox/ingest-fixture/',
+      { mode: 'fixture', fixture: 'threatfox_test_fixture', max_records: 3 }
+    );
+
+    await ingestFeedFixture('threatfox', { mode: 'live', url: 'https://evil.invalid' });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/threatfox/ingest-fixture/',
+      { mode: 'fixture' }
+    );
+
+    await ingestFeedFixture('threatfox', { fixture: '', max_records: null });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/threatfox/ingest-fixture/',
+      { mode: 'fixture' }
+    );
+
+    await ingestFeedFixture('threatfox/../../admin', {
+      fixture: 'threatfox_invalid_records_fixture',
+      max_records: 10,
+    });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/threatfox%2F..%2F..%2Fadmin/ingest-fixture/',
+      { mode: 'fixture', fixture: 'threatfox_invalid_records_fixture', max_records: 10 }
+    );
+  });
+
+  it('hard-allowlists AlienVault OTX preview payloads and never forwards live mode, URLs, or API keys', async () => {
+    mocks.instance.post.mockResolvedValue({ data: { valid: true, fixture: 'otx_pagination_fixture' } });
+
+    await previewFeedFixture('alienvault-otx', {
+      mode: 'live',
+      fixture: 'otx_pagination_fixture',
+      max_records: 4,
+      url: 'https://otx.alienvault.com/api/v1/pulses/',
+      base_url: 'https://evil.invalid',
+      api_key: 'super-secret-otx-key',
+      otx_api_key: 'super-secret-otx-key',
+      headers: { 'X-OTX-API-KEY': 'super-secret-otx-key' },
+      auth_key: 'super-secret-otx-key',
+      enabled: true,
+      source: 'threatfox',
+    });
+    expect(mocks.instance.post).toHaveBeenCalledTimes(1);
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/alienvault-otx/preview/',
+      { mode: 'fixture', fixture: 'otx_pagination_fixture', max_records: 4 }
+    );
+
+    for (const fixture of OTX_FIXTURE_IDS_FOR_TEST) {
+      mocks.instance.post.mockClear();
+      await previewFeedFixture('alienvault-otx', { mode: 'live', fixture });
+      expect(mocks.instance.post).toHaveBeenCalledWith('/feeds/sources/alienvault-otx/preview/', {
+        mode: 'fixture',
+        fixture,
+      });
+    }
+
+    await previewFeedFixture('alienvault-otx', {
+      fixture: '',
+      max_records: null,
+      api_key: 'secret',
+    });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith('/feeds/sources/alienvault-otx/preview/', {
+      mode: 'fixture',
+    });
+
+    await previewFeedFixture('alienvault-otx', { fixture: 12345, max_records: '' });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith('/feeds/sources/alienvault-otx/preview/', {
+      mode: 'fixture',
+    });
+
+    await previewFeedFixture('alienvault-otx/../../admin', { fixture: 'otx_test_fixture' });
+    expect(mocks.instance.post).toHaveBeenLastCalledWith(
+      '/feeds/sources/alienvault-otx%2F..%2F..%2Fadmin/preview/',
+      { mode: 'fixture', fixture: 'otx_test_fixture' }
+    );
+  });
 });
+
+

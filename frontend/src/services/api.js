@@ -175,4 +175,26 @@ export const previewFeedFixture = (slug, payload = {}) => {
   );
 };
 
+// Staff-only ThreatFox fixture-only ingestion: hard-allowlisted to fixture mode +
+// fixture/max_records only. Never forwards URLs, keys, headers, or mode='live'.
+export const ingestFeedFixture = (slug, payload = {}) => {
+  const body = { mode: 'fixture' };
+  if (payload && typeof payload === 'object') {
+    if (typeof payload.fixture === 'string' && payload.fixture) {
+      body.fixture = payload.fixture;
+    }
+    if (
+      payload.max_records !== undefined &&
+      payload.max_records !== null &&
+      payload.max_records !== ''
+    ) {
+      body.max_records = payload.max_records;
+    }
+  }
+  return api.post(
+    `/feeds/sources/${encodeURIComponent(slug)}/ingest-fixture/`,
+    body
+  );
+};
+
 export default api;

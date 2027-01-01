@@ -10,13 +10,15 @@ import {
   Play,
   Rss,
   ShieldAlert,
+  Upload,
 } from 'lucide-react';
 import StatCard from '../components/common/StatCard';
 import { useAuth } from '../context/AuthContext';
-import { listFeedSources, previewFeedFixture } from '../services/api';
+import { ingestFeedFixture, listFeedSources, previewFeedFixture } from '../services/api';
 
 const DEFAULT_SOURCE_SLUG = 'threatfox';
 const DEFAULT_THREATFOX_FIXTURE = 'threatfox_test_fixture';
+const OTX_SOURCE_SLUG = 'alienvault-otx';
 
 const SOURCE_FIXTURE_OPTIONS = {
   threatfox: [
@@ -53,6 +55,38 @@ const SOURCE_FIXTURE_OPTIONS = {
     { value: 'urlhaus_test_fixture', label: 'urlhaus_test_fixture — local test fixture' },
     { value: 'urlhaus_invalid_records_fixture', label: 'urlhaus_invalid_records_fixture — invalid records' },
     { value: 'urlhaus_malformed_fixture', label: 'urlhaus_malformed_fixture — malformed document' },
+  ],
+  [OTX_SOURCE_SLUG]: [
+    {
+      value: 'otx_test_fixture',
+      label: 'otx_test_fixture — valid set (9 unique IOCs across all 8 OTX types)',
+      description:
+        'Fictional valid OTX pulse page (9 unique IOCs) covering IPv4, IPv6, domain, hostname, url, and md5/sha1/sha256 file hashes normalized into ip, domain, url, and file_hash.',
+    },
+    {
+      value: 'otx_invalid_records_fixture',
+      label: 'otx_invalid_records_fixture — validation errors (20 invalid + 1 survivor)',
+      description:
+        'Fictional document with 3 unsupported OTX types (mutex, email, CVE) and 17 field/value validation failures, plus 1 valid survivor.',
+    },
+    {
+      value: 'otx_duplicate_records_fixture',
+      label: 'otx_duplicate_records_fixture — canonical duplicates (5 kept + 3 duplicates)',
+      description:
+        'Fictional document with 5 unique canonical IOCs kept first and 3 later duplicate occurrences reported with their own OTX IDs.',
+    },
+    {
+      value: 'otx_malformed_fixture',
+      label: 'otx_malformed_fixture — malformed document (expected HTTP 400)',
+      description:
+        'Intentionally malformed fictional OTX envelope (results is not a list) rejected at document validation (HTTP 400, valid=false).',
+    },
+    {
+      value: 'otx_pagination_fixture',
+      label: 'otx_pagination_fixture — page metadata (4 results of 57 declared)',
+      description:
+        'Fictional single page (page 2, limit 25, 4 results, declared count 57) with inert next/previous URLs that are displayed only and never requested.',
+    },
   ],
 };
 
@@ -101,6 +135,40 @@ function formatRequestError(err) {
   return `Preview request failed (HTTP ${status}).`;
 }
 
+function extractIngestionBody(err) {
+  const data = err?.response?.data;
+  if (
+    data &&
+    typeof data === 'object' &&
+    !Array.isArray(data) &&
+    typeof data.valid === 'boolean' &&
+    typeof data.total_source_records === 'number'
+  ) {
+    return data;
+  }
+  return null;
+}
+
+function formatIngestionError(err) {
+  const status = err?.response?.status;
+  if (!status) {
+    return 'Unable to reach the local feed API. No external feed was contacted.';
+  }
+  if (status === 401 || status === 403) {
+    return `Permission denied (HTTP ${status}). Fixture ingestion requires an authenticated staff account.`;
+  }
+  const data = err?.response?.data;
+  if (data && typeof data === 'object') {
+    if (typeof data.detail === 'string') return data.detail;
+    const parts = Object.entries(data).map(([key, value]) => {
+      const text = Array.isArray(value) ? value.join(' ') : String(value);
+      return `${key}: ${text}`;
+    });
+    if (parts.length) return parts.join(' · ');
+  }
+  return `Fixture ingestion failed (HTTP ${status}).`;
+}
+
 function formatDateTime(value) {
   if (!value) return '—';
   return String(value).replace('T', ' ').replace('+00:00', ' UTC');
@@ -133,6 +201,11 @@ export default function FeedManagement() {
   const [preview, setPreview] = useState(null);
   const [previewHttpStatus, setPreviewHttpStatus] = useState(null);
   const [requestError, setRequestError] = useState(null);
+  const [ingestConfirmOpen, setIngestConfirmOpen] = useState(false);
+  const [ingesting, setIngesting] = useState(false);
+  const [ingestResult, setIngestResult] = useState(null);
+  const [ingestHttpStatus, setIngestHttpStatus] = useState(null);
+  const [ingestError, setIngestError] = useState(null);
 
   useEffect(() => {
     if (!isStaff) return undefined;
@@ -163,6 +236,9 @@ export default function FeedManagement() {
     if (!bySlug.has(DEFAULT_SOURCE_SLUG)) {
       bySlug.set(DEFAULT_SOURCE_SLUG, { slug: DEFAULT_SOURCE_SLUG, name: 'ThreatFox', enabled: false });
     }
+    if (!bySlug.has(OTX_SOURCE_SLUG)) {
+      bySlug.set(OTX_SOURCE_SLUG, { slug: OTX_SOURCE_SLUG, name: 'AlienVault OTX', enabled: false });
+    }
     return Array.from(bySlug.values()).sort((a, b) => {
       if (a.slug === DEFAULT_SOURCE_SLUG) return -1;
       if (b.slug === DEFAULT_SOURCE_SLUG) return 1;
@@ -175,6 +251,13 @@ export default function FeedManagement() {
   const selectedFixtureMeta =
     fixtureOptions.find((option) => option.value === selectedFixture) || null;
 
+  const resetIngestionState = () => {
+    setIngestConfirmOpen(false);
+    setIngestResult(null);
+    setIngestHttpStatus(null);
+    setIngestError(null);
+  };
+
   const handleSourceChange = (event) => {
     const nextSlug = event.target.value;
     setSelectedSlug(nextSlug);
@@ -183,22 +266,37 @@ export default function FeedManagement() {
     setPreview(null);
     setPreviewHttpStatus(null);
     setRequestError(null);
+    resetIngestionState();
   };
 
-  const handlePreview = async () => {
-    if (!isStaff || previewing) return;
-    setRequestError(null);
-    setPreview(null);
-    setPreviewHttpStatus(null);
+  const handleFixtureChange = (event) => {
+    setSelectedFixture(event.target.value);
+    resetIngestionState();
+  };
 
+  const buildFixtureActionPayload = () => {
     const payload = { mode: 'fixture', fixture: selectedFixture };
     if (maxRecordsInput.trim() !== '') {
       const parsed = Number(maxRecordsInput);
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > 5000) {
-        setRequestError('max_records must be a whole number between 1 and 5000.');
-        return;
+        return { error: 'max_records must be a whole number between 1 and 5000.' };
       }
       payload.max_records = parsed;
+    }
+    return { payload };
+  };
+
+  const handlePreview = async () => {
+    if (!isStaff || previewing || ingesting) return;
+    setRequestError(null);
+    setPreview(null);
+    setPreviewHttpStatus(null);
+    setIngestConfirmOpen(false);
+
+    const { payload, error } = buildFixtureActionPayload();
+    if (error) {
+      setRequestError(error);
+      return;
     }
 
     setPreviewing(true);
@@ -219,6 +317,46 @@ export default function FeedManagement() {
     }
   };
 
+  const canIngestFixture = selectedSlug === 'threatfox' || selectedSlug === OTX_SOURCE_SLUG;
+  const ingestSourceLabel = selectedSlug === OTX_SOURCE_SLUG ? 'OTX' : 'ThreatFox';
+
+  const handleOpenIngestConfirm = () => {
+    if (!isStaff || !canIngestFixture || ingesting || previewing) return;
+    setIngestError(null);
+    setIngestConfirmOpen(true);
+  };
+
+  const handleConfirmIngest = async () => {
+    if (!isStaff || !canIngestFixture || ingesting) return;
+    setIngestConfirmOpen(false);
+    setIngestError(null);
+    setIngestResult(null);
+    setIngestHttpStatus(null);
+
+    const { payload, error } = buildFixtureActionPayload();
+    if (error) {
+      setIngestError(error);
+      return;
+    }
+
+    setIngesting(true);
+    try {
+      const response = await ingestFeedFixture(selectedSlug, payload);
+      setIngestResult(response.data);
+      setIngestHttpStatus(response.status || 200);
+    } catch (err) {
+      const body = extractIngestionBody(err);
+      setIngestHttpStatus(err?.response?.status || null);
+      if (body) {
+        setIngestResult(body);
+      } else {
+        setIngestError(formatIngestionError(err));
+      }
+    } finally {
+      setIngesting(false);
+    }
+  };
+
   if (!isStaff) {
     return (
       <div className="glass-card flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -231,6 +369,8 @@ export default function FeedManagement() {
     );
   }
 
+  const isOtxPreview =
+    Boolean(preview) && (preview?.source_identifier || preview?.source || selectedSlug) === OTX_SOURCE_SLUG;
   const summary = preview?.summary || {};
   const classification = preview?.classification || {};
   const warnings = Array.isArray(preview?.warnings) ? preview.warnings : [];
@@ -239,6 +379,16 @@ export default function FeedManagement() {
   const records = Array.isArray(preview?.records) ? preview.records : [];
   const duplicates = Array.isArray(preview?.duplicates) ? preview.duplicates : [];
   const invalidDetails = Array.isArray(preview?.invalid_details) ? preview.invalid_details : [];
+
+  const ingestSummary = ingestResult?.summary || {};
+  const ingestWarnings = Array.isArray(ingestResult?.warnings) ? ingestResult.warnings : [];
+  const ingestErrors = Array.isArray(ingestResult?.errors) ? ingestResult.errors : [];
+  const ingestFailedDetails = Array.isArray(ingestResult?.failed_details) ? ingestResult.failed_details : [];
+  const ingestInvalidDetails = Array.isArray(ingestResult?.invalid_details) ? ingestResult.invalid_details : [];
+  const ingestCount = (key) => {
+    const value = ingestResult?.[key] ?? ingestSummary[key];
+    return typeof value === 'number' ? value : 0;
+  };
 
   return (
     <div className="space-y-6">
@@ -249,11 +399,15 @@ export default function FeedManagement() {
       >
         <FlaskConical size={18} className="mt-0.5 shrink-0 text-cyan-300" />
         <div>
-          <p className="font-semibold">Fixture-only preview — no live fetch, no ingestion, no writes</p>
+          <p className="font-semibold">
+            Fixture-only preview and confirmed ThreatFox fixture ingestion — no live fetch, no external feed contact
+          </p>
           <p className="mt-0.5 text-xs text-cyan-100/80">
-            Preview parses local fictional TEST FIXTURE documents in memory only. It never contacts external feeds, never creates{' '}
-            <code className="font-mono">FeedSyncRun</code> or notifications, never modifies actors, evidence, relationships, or risk scores,
-            and never enables a feed source. Confidence scores are source-reported and never proof of maliciousness or attribution.
+            Preview parses local fictional TEST FIXTURE documents in memory only with zero writes. Confirmed ThreatFox fixture ingestion writes
+            only local fictional <code className="font-mono">Indicator</code> and provenance rows labelled{' '}
+            <code className="font-mono">simulated</code>. Neither action contacts external feeds, creates{' '}
+            <code className="font-mono">FeedSyncRun</code> or notifications, modifies actors, evidence, relationships, or risk scores, or enables
+            a feed source. Confidence scores are source-reported and never proof of maliciousness or attribution.
           </p>
         </div>
       </div>
@@ -286,7 +440,7 @@ export default function FeedManagement() {
               className={inputClass}
               value={selectedSlug}
               onChange={handleSourceChange}
-              disabled={previewing}
+              disabled={previewing || ingesting}
             >
               {sourceOptions.map((source) => (
                 <option key={source.slug} value={source.slug}>
@@ -310,8 +464,8 @@ export default function FeedManagement() {
               id="feed-fixture-select"
               className={inputClass}
               value={selectedFixture}
-              onChange={(event) => setSelectedFixture(event.target.value)}
-              disabled={previewing || !fixtureOptions.length}
+              onChange={handleFixtureChange}
+              disabled={previewing || ingesting || !fixtureOptions.length}
             >
               {fixtureOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -340,7 +494,7 @@ export default function FeedManagement() {
               value={maxRecordsInput}
               onChange={(event) => setMaxRecordsInput(event.target.value)}
               placeholder="Default (500)"
-              disabled={previewing}
+              disabled={previewing || ingesting}
             />
             <p className="mt-1.5 text-xs text-slate-400">
               Bounded previews report unevaluated tail entries separately as{' '}
@@ -353,22 +507,251 @@ export default function FeedManagement() {
           <button
             type="button"
             onClick={handlePreview}
-            disabled={previewing || !fixtureOptions.length || !selectedFixture}
+            disabled={previewing || ingesting || !fixtureOptions.length || !selectedFixture}
             className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/20 px-4 py-2 text-sm font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition-colors hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {previewing ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
             {previewing ? 'Previewing fixture...' : 'Preview Fixture'}
           </button>
+          {canIngestFixture && (
+            <button
+              type="button"
+              onClick={handleOpenIngestConfirm}
+              disabled={previewing || ingesting || !selectedFixture}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-200 ring-1 ring-emerald-400/40 transition-colors hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {ingesting ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+              {ingesting ? 'Ingesting fixture...' : 'Ingest Fixture'}
+            </button>
+          )}
           {previewing && (
             <span className="flex items-center gap-2 text-xs text-cyan-200" role="status">
               <Loader2 size={12} className="animate-spin" /> Preview in progress — parsing local fixture only...
             </span>
           )}
+          {ingesting && (
+            <span className="flex items-center gap-2 text-xs text-emerald-200" role="status">
+              <Loader2 size={12} className="animate-spin" /> Ingestion in progress — writing local simulated records only...
+            </span>
+          )}
           <p className="text-xs text-slate-500">
-            Fixture-only mode. Live fetching is not offered here and remains server-blocked for ThreatFox.
+            Fixture-only mode. Live fetching is not offered here and remains server-blocked for ThreatFox/OTX.
+            {canIngestFixture
+              ? ` Ingest Fixture writes only confirmed local fictional ${ingestSourceLabel} indicators and provenance.`
+              : ' Fixture ingestion into local models is available for ThreatFox and OTX only.'}
           </p>
         </div>
+
+        {canIngestFixture && ingestConfirmOpen && (
+          <div
+            className="mt-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-4 text-xs text-emerald-100"
+            role="region"
+            aria-label="Confirm fixture ingestion"
+          >
+            <p className="text-sm font-semibold text-emerald-200">
+              Confirm local {ingestSourceLabel} fixture ingestion ({selectedFixture})
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-emerald-100/90">
+              <li>
+                Writes only local fictional <code className="font-mono">Indicator</code> and{' '}
+                <code className="font-mono">ExternalIndicatorRef</code> provenance rows labelled{' '}
+                <code className="font-mono">simulated</code> with the [TEST FIXTURE - NOT A REAL {ingestSourceLabel.toUpperCase()} RECORD] marker.
+              </li>
+              <li>
+                {selectedSlug === OTX_SOURCE_SLUG
+                  ? 'Only valid, supported OTX records are written. Invalid, unsupported, duplicate, and out-of-limit entries are counted and excluded. OTX expiry is not evaluated (no expiry metadata in current fixture contract).'
+                  : 'Only valid, supported, non-expired records are written. Expired, invalid, and duplicate entries are counted and excluded.'}
+              </li>
+              <li>
+                Existing analyst-managed Indicator fields are never overwritten. Repeat runs are idempotent and never touch CISA KEV, URLhaus, or other feed rows.
+              </li>
+              <li>
+                The feed source stays disabled (enabled=false). No external API is called, no FeedSyncRun is created, and no ThreatActor,
+                Evidence, Relationship, or RiskAssessment records are created.
+              </li>
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleConfirmIngest}
+                disabled={ingesting}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/30 px-3 py-1.5 text-xs font-semibold text-emerald-100 ring-1 ring-emerald-400/50 hover:bg-emerald-500/40 disabled:opacity-60"
+              >
+                Confirm Ingestion
+              </button>
+              <button
+                type="button"
+                onClick={() => setIngestConfirmOpen(false)}
+                disabled={ingesting}
+                className="inline-flex items-center rounded-lg bg-slate-700/50 px-3 py-1.5 text-xs font-medium text-slate-200 ring-1 ring-slate-600/50 hover:bg-slate-700/70 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </section>
+
+      {ingestError && (
+        <section
+          className="flex items-start gap-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+          role="alert"
+          aria-label="Fixture ingestion error"
+        >
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              Fixture ingestion failed{ingestHttpStatus ? ` (HTTP ${ingestHttpStatus})` : ''}
+            </p>
+            <p className="mt-1 text-xs text-rose-100/90">{ingestError}</p>
+            <p className="mt-1 text-xs text-rose-100/70">No external feed was contacted and no live request was made.</p>
+          </div>
+        </section>
+      )}
+
+      {ingestResult && (
+        <section className="glass-card p-5 space-y-4" data-testid="ingestion-results" aria-busy={ingesting}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="section-title">Fixture Ingestion Result Summary</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <SourcePill tone={ingestResult.valid ? 'emerald' : 'rose'}>
+                {ingestResult.valid ? 'Ingestion document valid' : 'Ingestion document rejected'}
+              </SourcePill>
+              {ingestHttpStatus != null && (
+                <SourcePill tone={ingestHttpStatus === 200 ? 'cyan' : 'amber'}>HTTP {ingestHttpStatus}</SourcePill>
+              )}
+              <SourcePill tone="cyan">Simulated fixture data</SourcePill>
+              <SourcePill tone="slate">Mode: {ingestResult.mode || 'fixture'}</SourcePill>
+            </div>
+          </div>
+
+          {ingestHttpStatus === 400 && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                This ingestion returned HTTP 400 because the fixture document was rejected. Zero database writes were performed; all six ingestion counts are 0.
+              </span>
+            </div>
+          )}
+
+          {ingestResult.partial_failure && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                Partial failure: {ingestCount('failed')} record(s) failed local database write and were rolled back individually; all other eligible records were processed.
+              </span>
+            </div>
+          )}
+
+          <dl className="grid gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6" aria-label="Ingestion outcome counts">
+            {[
+              ['created', 'Created'],
+              ['updated', 'Updated'],
+              ['skipped', 'Skipped'],
+              ['expired', 'Expired'],
+              ['invalid', 'Invalid'],
+              ['failed', 'Failed'],
+            ].map(([key, label]) => (
+              <div key={key} className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
+                <dt className="text-slate-400">{label}</dt>
+                <dd className="mt-1 text-lg font-semibold text-slate-100" data-testid={`ingest-count-${key}`}>
+                  {ingestCount(key)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
+              <p className="text-slate-400">Total source records / reconciled</p>
+              <p className="mt-1 font-medium text-slate-100">
+                {ingestResult.total_source_records ?? ingestSummary.total_source_records ?? 0} · reconciled=
+                {String(Boolean(ingestResult.reconciled ?? ingestSummary.reconciled))}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
+              <p className="text-slate-400">Indicators (new / reused)</p>
+              <p className="mt-1 font-medium text-slate-100">
+                {ingestResult.indicators_created ?? ingestSummary.indicators_created ?? 0} new ·{' '}
+                {ingestResult.indicators_reused ?? ingestSummary.indicators_reused ?? 0} reused
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
+              <p className="text-slate-400">Skipped / invalid breakdown</p>
+              <p className="mt-1 font-medium text-slate-100">
+                unchanged {ingestResult.unchanged_records ?? ingestSummary.unchanged_records ?? 0} · duplicates{' '}
+                {ingestResult.duplicate_records ?? ingestSummary.duplicate_records ?? 0} · limit skipped{' '}
+                {ingestResult.limit_skipped_records ?? ingestSummary.limit_skipped_records ?? 0} · unsupported{' '}
+                {ingestResult.unsupported_records ?? ingestSummary.unsupported_records ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
+              <p className="text-slate-400">Source enabled / external API</p>
+              <p className="mt-1 font-medium text-slate-100">
+                enabled={String(Boolean(ingestResult.source_enabled))} (unchanged) · API called=
+                {String(!ingestResult.no_external_api_called)}
+              </p>
+            </div>
+          </div>
+
+          {ingestResult.confidence_bucket_note && (
+            <p className="text-xs text-slate-400">{ingestResult.confidence_bucket_note}</p>
+          )}
+          {ingestResult.confidence_note && <p className="text-xs text-slate-400">{ingestResult.confidence_note}</p>}
+
+          {ingestWarnings.length > 0 && (
+            <div className="rounded-lg border border-amber-400/20 bg-amber-500/5 p-3 text-xs text-amber-100" aria-label="Ingestion warnings">
+              <p className="font-semibold">Warnings ({ingestWarnings.length})</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {ingestWarnings.map((warning, index) => (
+                  <li key={`iw-${index}`}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {ingestErrors.length > 0 && (
+            <div className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-100" aria-label="Ingestion errors">
+              <p className="font-semibold">Validation errors ({ingestErrors.length})</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 font-mono text-[11px]">
+                {ingestErrors.map((message, index) => (
+                  <li key={`ie-${index}`}>{message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {ingestFailedDetails.length > 0 && (
+            <div className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-100" aria-label="Ingestion failed records">
+              <p className="font-semibold">Failed database writes ({ingestFailedDetails.length})</p>
+              <ul className="mt-1 space-y-1 font-mono text-[11px]">
+                {ingestFailedDetails.map((item, index) => (
+                  <li key={`if-${index}`}>
+                    {item.external_id}: {item.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {ingestInvalidDetails.length > 0 && (
+            <details className="rounded-lg border border-slate-700/50 bg-navy-900/40 px-3 py-2 text-xs text-slate-300">
+              <summary className="cursor-pointer select-none">Invalid record details ({ingestInvalidDetails.length})</summary>
+              <ul className="mt-2 space-y-1 font-mono text-[11px] text-slate-400" aria-label="Ingestion invalid details">
+                {ingestInvalidDetails.map((item, index) => (
+                  <li key={`iid-${index}`}>
+                    [{item.category}] {item.message}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {ingestResult.disclaimer && (
+            <p className="border-t border-slate-700/50 pt-3 text-xs leading-relaxed text-slate-400">{ingestResult.disclaimer}</p>
+          )}
+        </section>
+      )}
 
       {requestError && (
         <section
@@ -424,12 +807,20 @@ export default function FeedManagement() {
                 <dd className="mt-1 font-mono text-slate-100">{preview.fixture || 'none'} · {preview.mode || '—'}</dd>
               </div>
               <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
-                <dt className="text-slate-400">Query status</dt>
-                <dd className="mt-1">
-                  <SourcePill tone={preview.query_status === 'ok' || preview.query_status === 'no_results' ? 'emerald' : 'amber'}>
-                    {preview.query_status || 'not executed / rejected'}
-                  </SourcePill>
-                </dd>
+                <dt className="text-slate-400">{isOtxPreview ? 'Preview status' : 'Query status'}</dt>
+                {isOtxPreview ? (
+                  <dd className="mt-1">
+                    <SourcePill tone={preview.valid ? 'emerald' : 'rose'}>
+                      {preview.valid ? 'Parsed (OTX results page)' : 'Rejected (invalid document)'}
+                    </SourcePill>
+                  </dd>
+                ) : (
+                  <dd className="mt-1">
+                    <SourcePill tone={preview.query_status === 'ok' || preview.query_status === 'no_results' ? 'emerald' : 'amber'}>
+                      {preview.query_status || 'not executed / rejected'}
+                    </SourcePill>
+                  </dd>
+                )}
               </div>
               <div className="rounded-lg border border-slate-700/40 bg-navy-900/40 p-3">
                 <dt className="text-slate-400">Source enabled / external API</dt>
@@ -438,6 +829,43 @@ export default function FeedManagement() {
                 </dd>
               </div>
             </dl>
+
+            {isOtxPreview && preview.pagination && (
+              <div
+                className="mt-4 rounded-lg border border-slate-700/50 bg-navy-900/40 p-3 text-xs text-slate-300"
+                aria-label="OTX pagination metadata"
+              >
+                <p className="font-semibold text-slate-200">Pagination metadata (inert — never fetched)</p>
+                <p className="mt-1.5">
+                  Declared count: <span className="font-mono text-cyan-200">{preview.pagination.count ?? '—'}</span>
+                  {' · '}Page: <span className="font-mono text-slate-100">{preview.pagination.page ?? '—'}</span>
+                  {' · '}Limit: <span className="font-mono text-slate-100">{preview.pagination.limit ?? '—'}</span>
+                  {' · '}Results on this page:{' '}
+                  <span className="font-mono text-slate-100">{preview.pagination.page_result_count ?? 0}</span>
+                  {' · '}has_next:{' '}
+                  <span className="font-mono text-slate-100">{String(Boolean(preview.pagination.has_next))}</span>
+                  {' · '}has_previous:{' '}
+                  <span className="font-mono text-slate-100">{String(Boolean(preview.pagination.has_previous))}</span>
+                </p>
+                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  <p className="text-slate-400">
+                    next:{' '}
+                    <code className="break-all font-mono text-[11px] text-slate-300">
+                      {preview.pagination.next || 'null'}
+                    </code>
+                  </p>
+                  <p className="text-slate-400">
+                    previous:{' '}
+                    <code className="break-all font-mono text-[11px] text-slate-300">
+                      {preview.pagination.previous || 'null'}
+                    </code>
+                  </p>
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  Single local page preview only. Total records fetched reflects this page; next/previous strings are never requested or resolved.
+                </p>
+              </div>
+            )}
 
             {preview.fixture_title && (
               <p className="mt-3 text-xs text-slate-400">
@@ -497,6 +925,11 @@ export default function FeedManagement() {
               <p className="mt-1 text-xs text-slate-400">
                 Mutually exclusive buckets over all source document entries — every entry lands in exactly one bucket.
               </p>
+              {isOtxPreview && (
+                <p className="mt-1 text-xs text-slate-400">
+                  OTX preview does not evaluate expiry: valid_expired is always 0 and kept valid records are reported in valid_active.
+                </p>
+              )}
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="text-slate-400">
@@ -582,7 +1015,7 @@ export default function FeedManagement() {
                             <SourcePill tone="rose">Validation error</SourcePill>
                           )}
                         </td>
-                        <td className="px-3 py-2 font-mono text-[11px] text-slate-200">{item.message}</td>
+                        <td className="break-all px-3 py-2 font-mono text-[11px] text-slate-200">{item.message}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -591,7 +1024,7 @@ export default function FeedManagement() {
             ) : errors.length ? (
               <ul className="mt-4 max-h-64 space-y-1.5 overflow-auto" aria-label="Validation errors">
                 {errors.map((message, index) => (
-                  <li key={`${index}-${message.slice(0, 20)}`} className="rounded bg-navy-900/60 px-3 py-1.5 font-mono text-xs text-rose-200">
+                  <li key={`${index}-${message.slice(0, 20)}`} className="break-all rounded bg-navy-900/60 px-3 py-1.5 font-mono text-xs text-rose-200">
                     {message}
                   </li>
                 ))}
@@ -614,9 +1047,9 @@ export default function FeedManagement() {
                     <tr className="border-b border-slate-700/50">
                       <th className="py-2 pr-3 font-medium">Record #</th>
                       <th className="py-2 pr-3 font-medium">Normalized IOC</th>
-                      <th className="py-2 pr-3 font-medium">ThreatFox ID</th>
+                      <th className="py-2 pr-3 font-medium">{isOtxPreview ? 'OTX ID' : 'ThreatFox ID'}</th>
                       <th className="py-2 pr-3 font-medium">Confidence</th>
-                      <th className="py-2 pr-3 font-medium">Expires at</th>
+                      <th className="py-2 pr-3 font-medium">{isOtxPreview ? 'Source last seen' : 'Expires at'}</th>
                       <th className="py-2 font-medium">Provenance reference</th>
                     </tr>
                   </thead>
@@ -624,11 +1057,17 @@ export default function FeedManagement() {
                     {duplicates.map((dup) => (
                       <tr key={`dup-${dup.record_index}-${dup.threatfox_id || dup.external_id}`}>
                         <td className="py-2 pr-3 font-mono text-slate-300">{dup.record_index}</td>
-                        <td className="py-2 pr-3 font-mono text-cyan-200">{dup.external_id}</td>
-                        <td className="py-2 pr-3 font-mono text-slate-200">{dup.threatfox_id || dup.raw_metadata?.threatfox_id || '—'}</td>
+                        <td className="break-all py-2 pr-3 font-mono text-cyan-200">{dup.external_id}</td>
+                        <td className="py-2 pr-3 font-mono text-slate-200">
+                          {isOtxPreview
+                            ? dup.otx_id || dup.raw_metadata?.otx_id || '—'
+                            : dup.threatfox_id || dup.raw_metadata?.threatfox_id || '—'}
+                        </td>
                         <td className="py-2 pr-3 text-slate-200">{dup.confidence_level ?? '—'}</td>
-                        <td className="py-2 pr-3 text-slate-300">{formatDateTime(dup.expires_at)}</td>
-                        <td className="py-2 font-mono text-[11px] text-slate-400">{dup.provenance_url || '—'}</td>
+                        <td className="py-2 pr-3 text-slate-300">
+                          {formatDateTime(isOtxPreview ? dup.source_last_seen : dup.expires_at)}
+                        </td>
+                        <td className="break-all py-2 font-mono text-[11px] text-slate-400">{dup.provenance_url || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -642,6 +1081,11 @@ export default function FeedManagement() {
               <h3 className="section-title">Normalized IOC Records ({records.length})</h3>
               <SourcePill tone="slate">Inert strings · never resolved or visited</SourcePill>
             </div>
+            {isOtxPreview && (
+              <p className="mt-1 text-xs text-slate-400">
+                Canonical normalized IOC is external_id; upstream OTX ID and Pulse ID are shown separately from it. Expiry is not evaluated for OTX records, and tags are inert strings only (never attribution).
+              </p>
+            )}
             {records.length ? (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -658,12 +1102,19 @@ export default function FeedManagement() {
                   </thead>
                   <tbody className="divide-y divide-slate-700/30 align-top">
                     {records.map((record, index) => (
-                      <tr key={`${record.external_id || record.cve_id || index}-${record.threatfox_id || index}`}>
+                      <tr key={`${record.external_id || record.cve_id || index}-${record.threatfox_id || record.otx_id || index}`}>
                         <td className="py-2.5 pr-3">
-                          <code className="font-mono text-cyan-200">{record.external_id || record.cve_id}</code>
-                          <div className="mt-0.5 text-[11px] text-slate-400">
-                            {record.ioc_type || record.external_type || '—'} · {record.data_classification || '—'}
-                          </div>
+                          <code className="break-all font-mono text-cyan-200">{record.external_id || record.cve_id}</code>
+                          {isOtxPreview ? (
+                            <div className="mt-0.5 text-[11px] text-slate-400">
+                              {record.external_type || '—'} · OTX type: {record.ioc_type || '—'} ·{' '}
+                              {record.data_classification || '—'}
+                            </div>
+                          ) : (
+                            <div className="mt-0.5 text-[11px] text-slate-400">
+                              {record.ioc_type || record.external_type || '—'} · {record.data_classification || '—'}
+                            </div>
+                          )}
                           {record.family && <div className="mt-0.5 text-[11px] text-slate-300">Label: {record.family}</div>}
                         </td>
                         <td className="py-2.5 pr-3">
@@ -684,9 +1135,25 @@ export default function FeedManagement() {
                         <td className="py-2.5 pr-3 text-slate-300">{formatDateTime(record.last_seen || record.source_last_seen)}</td>
                         <td className="py-2.5 pr-3">
                           <code className="break-all font-mono text-[11px] text-slate-300">{record.provenance_url || '—'}</code>
-                          <div className="mt-0.5 text-[11px] text-slate-500">
-                            ThreatFox ID: {record.threatfox_id || record.raw_metadata?.threatfox_id || '—'}
-                          </div>
+                          {isOtxPreview ? (
+                            <>
+                              <div className="mt-0.5 break-all text-[11px] text-slate-300">
+                                OTX ID: {record.otx_id || record.raw_metadata?.otx_id || '—'}
+                              </div>
+                              <div className="mt-0.5 break-all text-[11px] text-slate-500">
+                                Pulse ID: {record.pulse_id || record.raw_metadata?.pulse_id || '—'}
+                              </div>
+                              {Array.isArray(record.tags) && record.tags.length > 0 && (
+                                <div className="mt-0.5 break-words text-[11px] text-slate-400">
+                                  Tags: {record.tags.join(', ')}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="mt-0.5 text-[11px] text-slate-500">
+                              ThreatFox ID: {record.threatfox_id || record.raw_metadata?.threatfox_id || '—'}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5">
                           <details className="text-xs text-cyan-300">
